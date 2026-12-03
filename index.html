@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f7f5f0">
+  <title>Leitor de PDF</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-theme="light">
+
+  <!-- ============ BIBLIOTECA ============ -->
+  <section id="library" class="view active" aria-label="Biblioteca">
+    <header class="lib-header">
+      <h1>Minha Biblioteca</h1>
+      <label class="btn primary" for="file-input">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        Adicionar PDF
+      </label>
+      <input id="file-input" type="file" accept="application/pdf,.pdf" multiple hidden>
+    </header>
+
+    <section id="habit-card" class="habit-card" aria-label="Meta diária">
+      <div class="habit-ring">
+        <svg viewBox="0 0 36 36" aria-hidden="true">
+          <circle class="ring-bg" cx="18" cy="18" r="15.5"/>
+          <circle id="habit-ring-fg" class="ring-fg" cx="18" cy="18" r="15.5" pathLength="100" stroke-dasharray="0 100"/>
+        </svg>
+        <span id="habit-ring-text"></span>
+      </div>
+      <div class="habit-info">
+        <strong id="habit-title">Meta de hoje</strong>
+        <span id="habit-sub" class="muted"></span>
+        <div id="habit-week" class="habit-week"></div>
+      </div>
+      <div class="habit-side">
+        <div class="streak" title="Dias seguidos batendo a meta"><span id="habit-streak">0</span><small>dias seguidos</small></div>
+        <button class="btn" id="btn-habit">Meta e lembretes</button>
+      </div>
+    </section>
+
+    <div id="lib-empty" class="lib-empty">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5v14z"/><path d="M6.5 17A2.5 2.5 0 0 0 4 19.5 2.5 2.5 0 0 0 6.5 22H20v-5"/></svg>
+      <p><strong>Sua biblioteca está vazia.</strong></p>
+      <p>Toque em <em>Adicionar PDF</em> ou arraste arquivos para cá.</p>
+    </div>
+
+    <ul id="book-grid" class="book-grid"></ul>
+
+    <dialog id="habit-dialog" class="dialog">
+      <form method="dialog">
+        <h2>Meta diária de leitura</h2>
+        <label class="field">Ler pelo menos
+          <select id="goal-select">
+            <option value="5">5</option><option value="10">10</option><option value="15">15</option>
+            <option value="20">20</option><option value="30">30</option><option value="45">45</option>
+            <option value="60">60</option><option value="90">90</option>
+          </select>
+          minutos por dia
+        </label>
+
+        <h3>Lembretes</h3>
+        <label class="switch-row"><input type="checkbox" id="notify-toggle"> Me avisar se eu ainda não tiver lido</label>
+        <label class="field">A partir das <input type="time" id="reminder-time" value="20:00"></label>
+        <p class="muted small">Exemplo: <em>“Faltam 4h para o dia acabar. Não esqueça de ler seu livro hoje!”</em>
+          Há um segundo aviso às 23h se a meta ainda não tiver sido batida.</p>
+        <p class="muted small">⚠️ Navegadores só mostram esses avisos enquanto o leitor estiver aberto (mesmo em segundo plano).
+          Para receber o lembrete <strong>com o app fechado</strong>, adicione também um lembrete diário na agenda do celular:</p>
+        <div class="row-buttons">
+          <a id="gcal-link" class="btn" target="_blank" rel="noopener">📅 Google Agenda</a>
+          <button type="button" id="ics-btn" class="btn">📅 iPhone / Outlook (.ics)</button>
+          <button type="button" id="test-notify" class="btn">🔔 Testar aviso</button>
+        </div>
+        <div class="dialog-actions"><button class="btn primary" value="ok">Pronto</button></div>
+      </form>
+    </dialog>
+
+    <div id="drop-overlay" class="drop-overlay" hidden>Solte o PDF para adicionar à biblioteca</div>
+  </section>
+
+  <!-- ============ LEITOR ============ -->
+  <section id="reader" class="view" aria-label="Leitor">
+    <header id="topbar" class="chrome topbar">
+      <button class="icon-btn" id="btn-back" title="Biblioteca (Esc)">
+        <svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>
+      </button>
+      <div class="book-title" id="book-title"></div>
+      <button class="icon-btn" id="btn-panel" title="Sumário, marcadores e busca">
+        <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+      </button>
+      <button class="icon-btn" id="btn-listen" title="Ouvir (leitura em voz alta)">
+        <svg viewBox="0 0 24 24"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1v-6h3zM3 19a2 2 0 0 0 2 2h1v-6H3z"/></svg>
+      </button>
+      <button class="icon-btn" id="btn-settings" title="Aparência (Aa)">
+        <span class="aa">Aa</span>
+      </button>
+      <button class="icon-btn" id="btn-bookmark" title="Marcar página (B)">
+        <svg viewBox="0 0 24 24"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+      </button>
+    </header>
+
+    <main id="stage" class="stage">
+      <div id="page-view" class="page-view"></div>
+      <div id="text-view" class="text-view" hidden>
+        <div id="text-flow" class="text-flow"></div>
+      </div>
+      <div id="dog-ear" class="dog-ear" hidden></div>
+      <div id="loading" class="loading" hidden><div class="spinner"></div></div>
+    </main>
+
+    <footer id="bottombar" class="chrome bottombar">
+      <input id="progress-slider" type="range" min="1" max="1" value="1" aria-label="Posição no livro">
+      <div class="bottom-row">
+        <button class="icon-btn small" id="btn-prev" title="Página anterior">
+          <svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>
+        </button>
+        <span id="slider-label"></span>
+        <button class="icon-btn small" id="btn-next" title="Próxima página">
+          <svg viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg>
+        </button>
+      </div>
+    </footer>
+
+    <div id="status-line" class="status-line"></div>
+
+    <!-- Leitura em voz alta -->
+    <div id="player" class="player" hidden>
+      <button id="tts-play" class="play-btn" title="Ouvir / pausar">
+        <svg class="i-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg>
+        <svg class="i-pause" viewBox="0 0 24 24"><path d="M7 4h4v16H7zM14 4h4v16h-4z"/></svg>
+      </button>
+      <div class="player-main">
+        <div id="tts-now" class="tts-now">Toque em ▶ para começar a ouvir</div>
+        <div class="player-controls">
+          <button id="tts-back" class="icon-btn small" title="Frase anterior"><svg viewBox="0 0 24 24"><path d="M11 18l-6-6 6-6M19 18l-6-6 6-6"/></svg></button>
+          <button id="tts-fwd" class="icon-btn small" title="Próxima frase"><svg viewBox="0 0 24 24"><path d="M13 18l6-6-6-6M5 18l6-6-6-6"/></svg></button>
+          <select id="tts-voice" aria-label="Voz"></select>
+          <select id="tts-rate" aria-label="Velocidade">
+            <option value="0.75">0,75×</option><option value="0.9">0,9×</option><option value="1">1×</option>
+            <option value="1.15">1,15×</option><option value="1.3">1,3×</option><option value="1.5">1,5×</option>
+            <option value="1.75">1,75×</option><option value="2">2×</option>
+          </select>
+          <button id="tts-timer" class="chip" title="Timer para parar de ler">⏱ Timer</button>
+        </div>
+      </div>
+      <button id="tts-close" class="icon-btn small" title="Fechar leitura em voz alta">
+        <svg viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+
+    <!-- Painel lateral: sumário / marcadores / busca -->
+    <aside id="panel" class="panel" hidden>
+      <div class="panel-head">
+        <div class="tabs" role="tablist">
+          <button role="tab" data-tab="toc" class="tab active">Sumário</button>
+          <button role="tab" data-tab="marks" class="tab">Marcadores</button>
+          <button role="tab" data-tab="search" class="tab">Buscar</button>
+        </div>
+        <button class="icon-btn" id="btn-close-panel" title="Fechar">
+          <svg viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="panel-body">
+        <div data-pane="toc" class="pane active">
+          <form id="goto-form" class="goto-form">
+            <label for="goto-input">Ir para a página</label>
+            <input id="goto-input" type="number" min="1" inputmode="numeric">
+            <button class="btn" type="submit">Ir</button>
+          </form>
+          <div id="toc-list"></div>
+        </div>
+        <div data-pane="marks" class="pane"><ul id="marks-list" class="item-list"></ul></div>
+        <div data-pane="search" class="pane">
+          <form id="search-form" class="search-form">
+            <input id="search-input" type="search" placeholder="Buscar no livro…" autocomplete="off">
+            <button class="btn" type="submit">Buscar</button>
+          </form>
+          <p id="search-status" class="muted"></p>
+          <ul id="search-results" class="item-list"></ul>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Aparência -->
+    <div id="settings" class="settings" hidden>
+      <div class="setting">
+        <span class="setting-label">Modo de leitura</span>
+        <div class="segmented" data-setting="mode">
+          <button data-value="page">Página original</button>
+          <button data-value="text">Texto ajustável</button>
+        </div>
+      </div>
+      <div class="setting">
+        <span class="setting-label">Tema</span>
+        <div class="segmented themes" data-setting="theme">
+          <button data-value="light" class="swatch light">Claro</button>
+          <button data-value="sepia" class="swatch sepia">Sépia</button>
+          <button data-value="dark" class="swatch dark">Escuro</button>
+        </div>
+      </div>
+      <div class="setting only-page">
+        <span class="setting-label">Ajuste</span>
+        <div class="segmented" data-setting="fit">
+          <button data-value="page">Página inteira</button>
+          <button data-value="width">Largura</button>
+        </div>
+      </div>
+      <div class="setting only-text">
+        <span class="setting-label">Tamanho da fonte</span>
+        <div class="stepper">
+          <button data-step="fontSize" data-delta="-1" aria-label="Diminuir fonte"><span style="font-size:14px">A</span></button>
+          <span id="font-size-value"></span>
+          <button data-step="fontSize" data-delta="1" aria-label="Aumentar fonte"><span style="font-size:22px">A</span></button>
+        </div>
+      </div>
+      <div class="setting only-text">
+        <span class="setting-label">Fonte</span>
+        <div class="segmented" data-setting="fontFamily">
+          <button data-value="serif" style="font-family:var(--serif)">Serifada</button>
+          <button data-value="sans" style="font-family:var(--sans)">Sem serifa</button>
+        </div>
+      </div>
+      <div class="setting only-text">
+        <span class="setting-label">Espaçamento</span>
+        <div class="segmented" data-setting="lineHeight">
+          <button data-value="1.35">Compacto</button>
+          <button data-value="1.6">Normal</button>
+          <button data-value="1.9">Amplo</button>
+        </div>
+      </div>
+      <div class="setting only-text">
+        <span class="setting-label">Margens</span>
+        <div class="segmented" data-setting="margin">
+          <button data-value="16">Estreitas</button>
+          <button data-value="40">Normais</button>
+          <button data-value="80">Largas</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="scrim" class="scrim" hidden></div>
+  </section>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
