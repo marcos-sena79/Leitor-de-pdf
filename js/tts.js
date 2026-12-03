@@ -113,6 +113,18 @@ export class WebSpeechEngine {
     }));
   }
   onVoicesChanged(cb) { this.synth?.addEventListener?.('voiceschanged', cb); }
+  // iPhone/Safari: a voz só é liberada se a primeira fala acontecer dentro do toque do usuário.
+  // Retorna true se acabou de "destravar" (nesse caso não convém cancelar logo em seguida).
+  unlock() {
+    if (!this.supported || this.unlocked) return false;
+    try {
+      const u = new SpeechSynthesisUtterance(' ');
+      u.volume = 0;
+      this.synth.speak(u);
+      this.unlocked = true;
+      return true;
+    } catch { return false; }
+  }
   speak(text, { voice, rate }) {
     return new Promise(resolve => {
       const u = new SpeechSynthesisUtterance(text);
@@ -225,7 +237,7 @@ export class Narrator {
   play(page, idx = 0) {
     if (!this.supported) return;
     const gen = ++this.gen;
-    this.engine.stop();
+    if (!this.engine.unlock?.()) this.engine.stop();
     this.queue = [];
     this.pendingParts = [];
     this.cursor = { page, idx: Math.max(0, idx) };
