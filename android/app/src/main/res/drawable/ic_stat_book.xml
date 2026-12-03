@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ícone das notificações (silhueta de livro aberto) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M12,5.5C10.2,4.3 7.6,3.9 5,4.1v13c2.6,-0.2 5.2,0.2 7,1.4c1.8,-1.2 4.4,-1.6 7,-1.4v-13C16.4,3.9 13.8,4.3 12,5.5zM11.2,16.9c-1.6,-0.7 -3.4,-1 -5.2,-1V5.6c1.9,0 3.7,0.4 5.2,1.2V16.9zM18,15.9c-1.8,0 -3.6,0.3 -5.2,1V6.8c1.5,-0.8 3.3,-1.2 5.2,-1.2V15.9z" />
+</vector>
