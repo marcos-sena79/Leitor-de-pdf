@@ -1,0 +1,26 @@
+{
+  "name": "leitor-de-pdf",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Leitor de PDF estilo Kindle, com meta diária de leitura e leitura em voz alta.",
+  "type": "module",
+  "scripts": {
+    "start": "python3 -m http.server 8000",
+    "build": "node scripts/build-web.mjs",
+    "sync": "npm run build && npx cap sync",
+    "android": "npm run sync && npx cap open android",
+    "apk": "npm run sync && cd android && ./gradlew assembleDebug",
+    "ios": "npm run sync && npx cap open ios"
+  },
+  "dependencies": {
+    "@capacitor-community/text-to-speech": "^8.0.2",
+    "@capacitor/app": "^8.1.2",
+    "@capacitor/core": "^8.6.3",
+    "@capacitor/local-notifications": "^8.3.1"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^8.6.3",
+    "@capacitor/cli": "^8.6.3",
+    "@capacitor/ios": "^8.6.3"
+  }
+}

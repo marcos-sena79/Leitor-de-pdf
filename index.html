@@ -66,11 +66,17 @@
         <label class="field">A partir das <input type="time" id="reminder-time" value="20:00"></label>
         <p class="muted small">Exemplo: <em>“Faltam 4h para o dia acabar. Não esqueça de ler seu livro hoje!”</em>
           Há um segundo aviso às 23h se a meta ainda não tiver sido batida.</p>
-        <p class="muted small">⚠️ Navegadores só mostram esses avisos enquanto o leitor estiver aberto (mesmo em segundo plano).
+        <p class="muted small only-web">⚠️ Navegadores só mostram esses avisos enquanto o leitor estiver aberto (mesmo em segundo plano).
           Para receber o lembrete <strong>com o app fechado</strong>, adicione também um lembrete diário na agenda do celular:</p>
+        <p class="muted small only-native">✅ Os lembretes ficam agendados no celular e chegam <strong>mesmo com o app fechado</strong>.
+          Se você bater a meta antes, o aviso do dia é cancelado.</p>
+        <div id="exact-alarm" class="notice small" hidden>
+          Para o aviso chegar <strong>no horário exato</strong>, permita “Alarmes e lembretes” para o app.
+          <button type="button" id="exact-alarm-btn" class="btn">Permitir</button>
+        </div>
         <div class="row-buttons">
-          <a id="gcal-link" class="btn" target="_blank" rel="noopener">📅 Google Agenda</a>
-          <button type="button" id="ics-btn" class="btn">📅 iPhone / Outlook (.ics)</button>
+          <a id="gcal-link" class="btn only-web" target="_blank" rel="noopener">📅 Google Agenda</a>
+          <button type="button" id="ics-btn" class="btn only-web">📅 iPhone / Outlook (.ics)</button>
           <button type="button" id="test-notify" class="btn">🔔 Testar aviso</button>
         </div>
         <div class="dialog-actions"><button class="btn primary" value="ok">Pronto</button></div>

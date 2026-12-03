@@ -280,3 +280,10 @@ body.narrating .play-btn .i-pause { display: block; }
   background: var(--fg); color: var(--bg); padding: 10px 18px; border-radius: 999px; font-size: .9rem; box-shadow: var(--shadow);
   max-width: calc(100vw - 32px); text-align: center; animation: pop .2s ease;
 }
+
+/* ================= App de celular ================= */
+html:not(.native) .only-native, html.native .only-web { display: none !important; }
+.notice { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; margin: 10px 0;
+  border-radius: 10px; background: color-mix(in srgb, var(--accent) 12%, transparent); }
+html.native #library { padding-top: calc(16px + var(--safe-top)); }
+html.native .book .remove { opacity: .8; }

@@ -1,7 +1,11 @@
 import * as pdfjsLib from '../vendor/pdfjs/pdf.min.mjs';
 import { db, requestPersistence } from './db.js';
 import { blocksFromTextContent, splitSentences, fold } from './text.js';
-import { Narrator } from './tts.js';
+import { Narrator, voiceScore } from './tts.js';
+import {
+  isNative, createSpeech, scheduleReminders, notificationsAllowed, requestNotificationPermission,
+  exactAlarmStatus, openExactAlarmSettings, testNotification, onBackButton, exitApp, onAppPause, onAppResume,
+} from './native.js';
 import { habit, googleCalendarUrl, icsFile, reminderMessage, formatDuration } from './habit.js';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = new URL('../vendor/pdfjs/pdf.worker.min.mjs', import.meta.url).href;
@@ -151,7 +155,7 @@ async function openBook(id) {
     $('#goto-input').max = state.pdf.numPages;
     $('#search-results').innerHTML = '';
     $('#search-status').textContent = '';
-    narrator.setMetadata({ title: book.title, artwork: book.cover });
+    speech.controls?.setMetadata({ title: book.title, artwork: book.cover });
     applySettings();
     setChrome(false);
     await render({ frac: book.position?.frac || 0 });
@@ -171,9 +175,8 @@ async function openBook(id) {
 }
 
 function closeBook() {
-  narrator.stop();
+  closePlayer();
   closeOverlays();
-  $('#player').hidden = true;
   savePosition(true);
   state.book = null;
   state.pdf?.destroy();
@@ -603,24 +606,18 @@ function bindSettings() {
 }
 
 // ================================================================ leitura em voz alta
+const speech = createSpeech();
 const narrator = new Narrator({
-  onSentence(i, text) {
-    state.spoken = i;
-    $('#tts-now').textContent = text;
-    markSpoken(i);
-    markActivity();
+  async loadPage(n) {
+    if (!state.pdf || n > state.pdf.numPages) return null;
+    return (await getPageText(n)).sentences;
   },
-  async onPageEnd() {
-    if (!state.pdf || state.page >= state.pdf.numPages) {
-      toast('Fim do livro 🎉');
-      return null;
-    }
-    state.page++;
-    state.spoken = -1;
-    await render({ frac: 0 });
-    updateStatus(); savePosition();
-    // pula páginas sem texto (imagens)
-    return (await getPageText(state.page)).sentences;
+  onPosition({ page, idx, text }) {
+    state.spoken = idx;
+    $('#tts-now').textContent = text;
+    markActivity();
+    if (page !== state.page) followNarration(page, idx);
+    else markSpoken(idx);
   },
   onState(s) {
     document.body.classList.toggle('narrating', s === 'playing');
@@ -630,8 +627,20 @@ const narrator = new Narrator({
       $$('#text-flow .speaking').forEach(e => e.classList.remove('speaking'));
     }
   },
+  onFinished() { toast('Fim do livro 🎉'); },
   onError(msg) { toast(msg, 5000); },
 });
+narrator.setEngine(speech.engine, speech.controls);
+
+// a voz passou para outra página: o leitor acompanha
+async function followNarration(page, idx) {
+  if (!state.pdf) return;
+  state.page = clamp(page, 1, state.pdf.numPages);
+  await render({ sentence: idx });
+  markSpoken(idx);
+  updateStatus();
+  savePosition();
+}
 
 function markSpoken(i) {
   $$('#text-flow .speaking').forEach(e => e.classList.remove('speaking'));
@@ -643,28 +652,27 @@ function markSpoken(i) {
   if (scr !== state.screen) { state.screen = scr; applyScreen(); updateStatus(); savePosition(); }
 }
 
-async function startNarration() {
+function startNarration() {
   if (!narrator.supported) { toast('Este navegador não tem leitura em voz alta. Tente Chrome, Edge ou Safari.', 5000); return; }
-  const { sentences } = await getPageText(state.page);
-  narrator.setVoice(settings.voice);
-  narrator.setRate(+settings.rate);
-  narrator.play(sentences, firstSentenceOnScreen());
+  narrator.voice = settings.voice;
+  narrator.rate = +settings.rate;
+  narrator.play(state.page, firstSentenceOnScreen());
 }
 
-async function restartNarrationHere() {
-  const { sentences } = await getPageText(state.page);
-  narrator.play(sentences, firstSentenceOnScreen());
+function restartNarrationHere() {
+  narrator.play(state.page, firstSentenceOnScreen());
 }
 
-function fillVoices() {
+async function fillVoices() {
   const sel = $('#tts-voice');
-  const voices = narrator.voices();
-  if (!voices.length) { sel.innerHTML = '<option value="">Voz padrão</option>'; return; }
-  sel.innerHTML = voices.map(v => {
-    const tag = /natural|neural|premium|enhanced|aprimorad/i.test(v.name) ? ' ★' : '';
-    return `<option value="${esc(v.name)}">${esc(v.name.replace(/^Microsoft\s+/, ''))}${tag}</option>`;
-  }).join('');
-  if (!voices.some(v => v.name === settings.voice)) settings.voice = voices[0].name;
+  const voices = await speech.engine.voices().catch(() => []);
+  if (!voices.length) {
+    sel.innerHTML = '<option value="">Voz padrão</option>';
+    return;
+  }
+  voices.sort((a, b) => voiceScore(b) - voiceScore(a) || a.label.localeCompare(b.label));
+  sel.innerHTML = voices.map(v => `<option value="${esc(v.id)}">${esc(v.label)}${v.premium ? ' ★' : ''}</option>`).join('');
+  if (!voices.some(v => v.id === settings.voice)) { settings.voice = voices[0].id; saveSettings(); }
   sel.value = settings.voice;
   narrator.setVoice(settings.voice);
 }
@@ -687,6 +695,12 @@ function cycleSleepTimer() {
   }
 }
 
+function closePlayer() {
+  narrator.stop();
+  speech.controls?.destroy?.();
+  $('#player').hidden = true;
+}
+
 function bindPlayer() {
   $('#btn-listen').addEventListener('click', () => {
     const player = $('#player');
@@ -698,10 +712,10 @@ function bindPlayer() {
   });
   $('#tts-play').addEventListener('click', () => {
     if (narrator.playing) narrator.pause();
-    else if (narrator.hasContent) narrator.resume();
+    else if (narrator.hasPosition) narrator.resume();
     else startNarration();
   });
-  $('#tts-close').addEventListener('click', () => { narrator.stop(); $('#player').hidden = true; });
+  $('#tts-close').addEventListener('click', closePlayer);
   $('#tts-back').addEventListener('click', () => narrator.skip(-1));
   $('#tts-fwd').addEventListener('click', () => narrator.skip(1));
   $('#tts-timer').addEventListener('click', cycleSleepTimer);
@@ -709,7 +723,8 @@ function bindPlayer() {
   const rate = $('#tts-rate');
   rate.value = settings.rate;
   rate.addEventListener('change', () => { settings.rate = rate.value; saveSettings(); narrator.setRate(+rate.value); });
-  narrator.onVoicesChanged(fillVoices);
+  speech.engine.onVoicesChanged?.(fillVoices);
+  fillVoices();
 }
 
 // ================================================================ meta diária
@@ -735,17 +750,21 @@ function markActivity() { state.lastActivity = Date.now(); }
 // Conta o tempo de leitura: livro aberto + (tela visível e uso recente, ou ouvindo).
 function tickReading() {
   const now = Date.now();
-  const delta = Math.min(now - state.lastTick, 60000) / 1000;
+  // ouvindo com a tela bloqueada os timers podem atrasar: aceita intervalos maiores
+  const cap = narrator.playing ? 10 * 60000 : 60000;
+  const delta = Math.min(now - state.lastTick, cap) / 1000;
   state.lastTick = now;
   if (!state.book) return;
   const active = narrator.playing ||
     (document.visibilityState === 'visible' && now - state.lastActivity < 3 * 60000);
   if (active && habit.add(delta)) {
     toast(`🎉 Meta de hoje concluída! Sequência: ${habit.streak()} ${habit.streak() === 1 ? 'dia' : 'dias'} 🔥`, 5000);
-    notify({ title: 'Meta concluída! 🎉', body: `Você leu ${habit.state.goalMin} min hoje. Continue assim!` });
+    if (isNative) scheduleReminders(habit); // cancela o lembrete de hoje
+    else notify({ title: 'Meta concluída! 🎉', body: `Você leu ${habit.state.goalMin} min hoje. Continue assim!` });
   }
 }
 
+// notificação imediata (versão web)
 async function notify({ title, body }) {
   if (!('Notification' in window) || Notification.permission !== 'granted') return false;
   const opts = { body, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: 'leitor-lembrete' };
@@ -757,40 +776,67 @@ async function notify({ title, body }) {
   } catch { return false; }
 }
 
+// lembrete enquanto o leitor está aberto (no app, os lembretes já estão agendados no sistema)
 function checkReminder() {
   const msg = habit.dueReminder();
   if (!msg) return;
-  notify(msg);
+  if (!isNative) notify(msg);
   toast(msg.body, 8000);
-  if (!$('#library').classList.contains('active')) return;
-  renderHabit();
+  if ($('#library').classList.contains('active')) renderHabit();
+}
+
+async function notificationsEnabled() {
+  if (isNative) return notificationsAllowed();
+  return ('Notification' in window) && Notification.permission === 'granted';
+}
+
+async function askNotificationPermission() {
+  if (isNative) {
+    const ok = await requestNotificationPermission();
+    if (!ok) toast('Permissão negada. Libere as notificações do app nas configurações do celular.', 6000);
+    return ok;
+  }
+  if (!('Notification' in window)) { toast('Este navegador não suporta notificações.'); return false; }
+  const ok = (await Notification.requestPermission()) === 'granted';
+  if (!ok) toast('Permissão de notificação negada. Libere nas configurações do navegador.', 5000);
+  return ok;
+}
+
+async function refreshExactAlarmHint() {
+  const box = $('#exact-alarm');
+  if (!box) return;
+  box.hidden = !(isNative && habit.state.notify && (await exactAlarmStatus()) !== 'granted');
 }
 
 function bindHabitDialog() {
   const dlg = $('#habit-dialog');
   const goal = $('#goal-select'), time = $('#reminder-time'), toggle = $('#notify-toggle');
   const refreshLinks = () => { $('#gcal-link').href = googleCalendarUrl(); };
-  $('#btn-habit').addEventListener('click', () => {
+  const changed = () => { if (isNative) scheduleReminders(habit); };
+  $('#btn-habit').addEventListener('click', async () => {
     goal.value = habit.state.goalMin;
     time.value = habit.state.reminder;
-    toggle.checked = habit.state.notify && ('Notification' in window) && Notification.permission === 'granted';
+    toggle.checked = habit.state.notify && await notificationsEnabled();
     refreshLinks();
+    refreshExactAlarmHint();
     dlg.showModal();
   });
-  goal.addEventListener('change', () => { habit.state.goalMin = +goal.value; habit.save(); refreshLinks(); renderHabit(); });
+  goal.addEventListener('change', () => { habit.state.goalMin = +goal.value; habit.save(); refreshLinks(); renderHabit(); changed(); });
   time.addEventListener('change', () => {
     habit.state.reminder = time.value || '20:00';
     habit.state.notified = {};
-    habit.save(); refreshLinks();
+    habit.save(); refreshLinks(); changed();
   });
   toggle.addEventListener('change', async () => {
-    if (toggle.checked) {
-      if (!('Notification' in window)) { toast('Este navegador não suporta notificações.'); toggle.checked = false; return; }
-      const perm = await Notification.requestPermission();
-      if (perm !== 'granted') { toast('Permissão de notificação negada. Libere nas configurações do navegador.', 5000); toggle.checked = false; }
-    }
+    if (toggle.checked && !(await askNotificationPermission())) toggle.checked = false;
     habit.state.notify = toggle.checked;
     habit.save();
+    changed();
+    refreshExactAlarmHint();
+  });
+  $('#exact-alarm-btn')?.addEventListener('click', async () => {
+    await openExactAlarmSettings();
+    setTimeout(() => { refreshExactAlarmHint(); changed(); }, 1500);
   });
   $('#ics-btn').addEventListener('click', () => {
     const a = document.createElement('a');
@@ -801,10 +847,15 @@ function bindHabitDialog() {
   });
   $('#test-notify').addEventListener('click', async () => {
     const msg = reminderMessage(new Date());
+    if (isNative) {
+      const ok = await testNotification(msg.title, msg.body, 5);
+      toast(ok ? 'O aviso chega em 5 segundos — pode até bloquear a tela 🔒' : 'Libere as notificações do app nas configurações do celular.', 6000);
+      return;
+    }
     const ok = await notify(msg);
     toast(ok ? 'Aviso enviado! Veja na barra de notificações.' : msg.body, 6000);
   });
-  dlg.addEventListener('close', renderHabit);
+  dlg.addEventListener('close', () => { renderHabit(); changed(); });
 }
 
 // ================================================================ eventos gerais
@@ -925,9 +976,28 @@ async function init() {
   setInterval(() => { if ($('#library').classList.contains('active')) renderHabit(); }, 60000);
   checkReminder();
 
-  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  if (isNative) bindNativeApp();
+  else if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     navigator.serviceWorker.register('sw.js').catch(err => console.warn('Service worker:', err));
   }
+}
+
+// ================================================================ app de celular
+function bindNativeApp() {
+  scheduleReminders(habit);
+  setInterval(() => scheduleReminders(habit), 15 * 60000);
+  onAppPause(() => { savePosition(true); scheduleReminders(habit); });
+  onAppResume(() => { markActivity(); state.lastTick = Date.now(); checkReminder(); renderHabit(); });
+
+  // botão "voltar" do Android: fecha o que estiver aberto, um passo de cada vez
+  onBackButton(() => {
+    const dlg = $('#habit-dialog');
+    if (dlg.open) { dlg.close(); return; }
+    if (!$('#panel').hidden || !$('#settings').hidden) { closeOverlays(); return; }
+    if ($('#reader').classList.contains('chrome-on')) { setChrome(false); return; }
+    if (state.book) { closeBook(); return; }
+    exitApp();
+  });
 }
 
 init();

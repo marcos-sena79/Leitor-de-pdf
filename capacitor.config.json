@@ -1,0 +1,17 @@
+{
+  "appId": "com.leitordepdf.app",
+  "appName": "Leitor de PDF",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#fbfaf7"
+  },
+  "ios": {
+    "backgroundColor": "#fbfaf7",
+    "contentInset": "never"
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "iconColor": "#b4621a"
+    }
+  }
+}
