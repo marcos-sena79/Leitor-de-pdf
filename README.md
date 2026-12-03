@@ -43,7 +43,34 @@ No iPhone, abra no Safari e toque em Compartilhar → **Adicionar à Tela de In�
 - Mostra **controles na tela de bloqueio** e aceita o botão de play/pause do fone.
 - O app escolhe sozinho a voz **mais natural** disponível em português; ela aparece marcada com ★ na lista.
 
-**Para ter uma voz mais humana:**
+### ✨ Vozes de IA (Google e ElevenLabs)
+Para uma voz **realmente humana**, toque em **✨ Vozes de IA** no player, cole a chave de API do serviço e toque em **Salvar e testar**. O app toca uma amostra e passa a usar a voz de IA. Depois é só alternar no seletor do player entre *Voz do aparelho*, *IA · Google* e *IA · ElevenLabs*, inclusive no meio da leitura.
+
+| Serviço | Qualidade | Custo (preços de dez/2026, confira no site) | 1 hora de leitura ≈ 60 mil caracteres |
+|---|---|---|---|
+| **Google Chirp 3 HD** | Muito natural | 1 milhão de caracteres **grátis por mês**; depois, US$ 30 por milhão | ≈ 16 h/mês grátis; depois ≈ US$ 1,80/h |
+| **ElevenLabs** | A mais humana e expressiva | Grátis: 10 mil/mês; Starter US$ 6/mês ≈ 75 mil; avulso ≈ US$ 0,08 por mil | ≈ US$ 5/h (Flash v2.5: metade) |
+
+- **A chave fica só no seu aparelho.** Ela nunca vai para o código, que é público.
+- **Trechos já ouvidos ficam guardados** no aparelho. Pausar, voltar ou reouvir não gasta créditos de novo (o app guarda até ~1.500 frases).
+- O app mostra quanto você usou no mês, contado neste aparelho.
+- A voz de IA toca como **áudio de verdade**, então tende a continuar com a tela bloqueada, **inclusive no Safari do iPhone** (o que a voz do aparelho não faz).
+- Precisa de internet para gerar frases novas. As 6 próximas frases são baixadas com antecedência.
+
+**Chave do Google:**
+1. Em [console.cloud.google.com](https://console.cloud.google.com/), crie um projeto e ative o **faturamento** (pede cartão, mesmo para usar só o grátis).
+2. Ative a API **[Cloud Text-to-Speech](https://console.cloud.google.com/apis/library/texttospeech.googleapis.com)**.
+3. **APIs e serviços → Credenciais → Criar credenciais → Chave de API**.
+4. Edite a chave: em **Restrições de API**, deixe só "Cloud Text-to-Speech API". Assim, mesmo que alguém veja a chave, ela não serve para outras coisas.
+5. Recomendado: em **Faturamento → Orçamentos e alertas**, crie um alerta (ex.: US$ 5).
+
+**Chave da ElevenLabs:**
+1. Crie a conta em [elevenlabs.io](https://elevenlabs.io/).
+2. Abra [Configurações → API Keys](https://elevenlabs.io/app/settings/api-keys) → **Create API key** com as permissões **Text to Speech** e **Voices (leitura)**. Se quiser, defina um limite de créditos para a chave.
+3. Para vozes com sotaque brasileiro: na [Voice Library](https://elevenlabs.io/app/voice-library), filtre por *Portuguese* e adicione as que gostar. Elas aparecem primeiro no app (marcadas com ★).
+4. No app, escolha o modelo: **Multilingual v2** (a mais natural para livros), **v3** (mais expressiva) ou **Flash v2.5** (metade do preço).
+
+**Voz do aparelho (grátis):**
 | Aparelho | O que fazer |
 |---|---|
 | **Computador** | Use o navegador **Microsoft Edge**, que traz vozes neurais gratuitas ("Francisca", "Antonio", "Thalita" *Online (Natural)*). |
@@ -105,6 +132,7 @@ js/tts.js             Leitura em voz alta
 js/habit.js           Meta diária, sequência e lembretes
 js/db.js              Armazenamento local dos livros (IndexedDB)
 js/native.js          Recursos do app: lembretes agendados, voz nativa, botão voltar
+js/cloud-tts.js       Vozes de IA (Google Chirp 3 HD e ElevenLabs), cache de áudio
 sw.js                 Funcionamento offline e clique na notificação
 vendor/pdfjs/         PDF.js 4.10 (Mozilla, licença Apache 2.0)
 scripts/build-web.mjs Copia o app web para www/ (pasta do app)
@@ -116,7 +144,7 @@ ios/                  Projeto iOS (Xcode)
 ```
 
 ## Próximos passos possíveis
-- **Voz de IA ultra-realista** (ex.: ElevenLabs, OpenAI, Azure Neural): soa como uma pessoa de verdade e toca como áudio normal, ou seja, **continua com a tela bloqueada também no iPhone**. Exige uma chave de API e tem custo por uso.
+- **Baixar o livro inteiro em áudio** com a voz de IA, para ouvir offline (num avião, por exemplo).
 - **Publicar na Play Store / App Store**: exige gerar uma versão assinada (release) e ter uma conta de desenvolvedor.
 - **"Abrir com" Leitor de PDF**: abrir PDFs direto do gerenciador de arquivos ou do WhatsApp.
 - Destaques e anotações no texto, dicionário e estatísticas de leitura.

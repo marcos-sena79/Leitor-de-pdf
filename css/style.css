@@ -287,3 +287,26 @@ html:not(.native) .only-native, html.native .only-web { display: none !important
   border-radius: 10px; background: color-mix(in srgb, var(--accent) 12%, transparent); }
 html.native #library { padding-top: calc(16px + var(--safe-top)); }
 html.native .book .remove { opacity: .8; }
+
+/* ================= Vozes de IA ================= */
+#tts-engine { max-width: 150px; }
+.ai-provider { border-top: 1px solid var(--line); padding-top: 6px; margin-top: 14px; }
+.ai-provider h3 { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.badge { font-size: .72rem; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 15%, transparent); color: var(--fg); }
+.key-row { display: flex; gap: 8px; margin: 8px 0; }
+.key-row input { flex: 1; min-width: 0; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); font-size: 16px; }
+.howto { font-size: .88rem; margin: 4px 0; }
+.howto summary { cursor: pointer; color: var(--accent); }
+.howto ol { padding-left: 20px; margin: 8px 0; line-height: 1.5; }
+.howto a { color: var(--accent); }
+.ai-status { min-height: 1.2em; margin: 4px 0; }
+.ai-status.ok { color: #2f8a46; }
+.ai-status.err { color: #c0392b; }
+body[data-theme="dark"] .ai-status.ok { color: #6fcf8a; }
+body[data-theme="dark"] .ai-status.err { color: #ff8a7a; }
+.dialog-actions.spread { justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.dialog { max-height: 92dvh; overflow: auto; }
+.field select { max-width: 100%; }
+#eleven-model { width: 100%; }
+#tts-engine { flex: 1 1 120px; }
+#tts-voice { flex: 1 1 150px; max-width: none; }

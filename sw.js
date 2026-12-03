@@ -1,8 +1,8 @@
 // Service worker: deixa o leitor funcionar offline e abre o app ao tocar na notificação.
-const CACHE = 'leitor-pdf-v1';
+const CACHE = 'leitor-pdf-v2';
 const SHELL = [
   './', 'index.html', 'css/style.css', 'manifest.webmanifest',
-  'js/app.js', 'js/db.js', 'js/text.js', 'js/tts.js', 'js/habit.js',
+  'js/app.js', 'js/db.js', 'js/text.js', 'js/tts.js', 'js/habit.js', 'js/native.js', 'js/cloud-tts.js',
   'vendor/pdfjs/pdf.min.mjs', 'vendor/pdfjs/pdf.worker.min.mjs',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',
 ];

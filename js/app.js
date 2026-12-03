@@ -6,6 +6,7 @@ import {
   isNative, createSpeech, scheduleReminders, notificationsAllowed, requestNotificationPermission,
   exactAlarmStatus, openExactAlarmSettings, testNotification, onBackButton, exitApp, onAppPause, onAppResume,
 } from './native.js';
+import { CloudEngine, cloud, saveCloud, isConfigured, ELEVEN_MODELS, usageThisMonth, playSample, unlockedAudio } from './cloud-tts.js';
 import { habit, googleCalendarUrl, icsFile, reminderMessage, formatDuration } from './habit.js';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = new URL('../vendor/pdfjs/pdf.worker.min.mjs', import.meta.url).href;
@@ -630,7 +631,17 @@ const narrator = new Narrator({
   onFinished() { toast('Fim do livro 🎉'); },
   onError(msg) { toast(msg, 5000); },
 });
-narrator.setEngine(speech.engine, speech.controls);
+
+// motores de voz: o do aparelho e os de IA (Google, ElevenLabs)
+const engines = { device: speech.engine, google: new CloudEngine('google'), eleven: new CloudEngine('eleven') };
+let engineId = isConfigured(cloud.engine) ? cloud.engine : 'device';
+narrator.setEngine(engines[engineId], speech.controls);
+
+const voiceOf = id => (id === 'device' ? settings.voice : cloud[id].voice);
+function setVoiceOf(id, v) {
+  if (id === 'device') { settings.voice = v; saveSettings(); }
+  else { cloud[id].voice = v; saveCloud(); }
+}
 
 // a voz passou para outra página: o leitor acompanha
 async function followNarration(page, idx) {
@@ -654,7 +665,8 @@ function markSpoken(i) {
 
 function startNarration() {
   if (!narrator.supported) { toast('Este navegador não tem leitura em voz alta. Tente Chrome, Edge ou Safari.', 5000); return; }
-  narrator.voice = settings.voice;
+  if (!isConfigured(engineId)) { openAiDialog(engineId); return; }
+  narrator.voice = voiceOf(engineId);
   narrator.rate = +settings.rate;
   narrator.play(state.page, firstSentenceOnScreen());
 }
@@ -664,17 +676,108 @@ function restartNarrationHere() {
 }
 
 async function fillVoices() {
+  const id = engineId;
   const sel = $('#tts-voice');
-  const voices = await speech.engine.voices().catch(() => []);
+  $('#tts-engine').value = id;
+  let voices = [];
+  try { voices = await engines[id].voices(); }
+  catch (err) { toast(err.message, 6000); }
+  if (id !== engineId) return; // trocou de motor enquanto carregava
   if (!voices.length) {
-    sel.innerHTML = '<option value="">Voz padrão</option>';
+    sel.innerHTML = `<option value="">${id === 'device' ? 'Voz padrão' : 'Sem vozes'}</option>`;
     return;
   }
-  voices.sort((a, b) => voiceScore(b) - voiceScore(a) || a.label.localeCompare(b.label));
+  if (id === 'device') voices.sort((a, b) => voiceScore(b) - voiceScore(a) || a.label.localeCompare(b.label));
   sel.innerHTML = voices.map(v => `<option value="${esc(v.id)}">${esc(v.label)}${v.premium ? ' ★' : ''}</option>`).join('');
-  if (!voices.some(v => v.id === settings.voice)) { settings.voice = voices[0].id; saveSettings(); }
-  sel.value = settings.voice;
-  narrator.setVoice(settings.voice);
+  let v = voiceOf(id);
+  if (!voices.some(x => x.id === v)) { v = voices[0].id; setVoiceOf(id, v); }
+  sel.value = v;
+  narrator.setVoice(v);
+}
+
+// troca entre voz do aparelho e vozes de IA (inclusive no meio da leitura)
+async function useEngine(id) {
+  if (!isConfigured(id)) { $('#tts-engine').value = engineId; openAiDialog(id); return; }
+  engines[id].unlock?.(); // ainda dentro do toque (iPhone)
+  const wasPlaying = narrator.playing;
+  if (wasPlaying) narrator.pause();
+  engineId = id;
+  cloud.engine = id;
+  saveCloud();
+  narrator.setEngine(engines[id], speech.controls);
+  await fillVoices();
+  if (wasPlaying) narrator.resume();
+}
+
+// ---------- configuração das vozes de IA
+function aiUsageText() {
+  const fmt = n => (n >= 1000 ? `${(n / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mil` : String(n));
+  const g = usageThisMonth('google'), e = usageThisMonth('eleven');
+  return `Uso neste mês (contado neste aparelho): Google ${fmt(g)} caracteres (≈ ${Math.round(g / 1000)} min) · ` +
+    `ElevenLabs ${fmt(e)} caracteres (≈ ${Math.round(e / 1000)} min).`;
+}
+
+function setAiStatus(id, text, kind = '') {
+  const el = $(`#${id}-status`);
+  el.textContent = text;
+  el.className = `ai-status small ${kind}`;
+}
+
+function openAiDialog(focusId) {
+  const dlg = $('#ai-dialog');
+  for (const id of ['google', 'eleven']) {
+    $(`#${id}-key`).value = cloud[id].key;
+    setAiStatus(id, cloud[id].key ? '✓ Chave salva neste aparelho.' : '', cloud[id].key ? 'ok' : '');
+  }
+  $('#eleven-model').value = cloud.eleven.model;
+  $('#ai-usage').textContent = aiUsageText();
+  if (!dlg.open) dlg.showModal();
+  if (focusId && focusId !== 'device') {
+    $(`#${focusId}-key`).focus();
+    if (!cloud[focusId].key) setAiStatus(focusId, 'Cole a chave para usar esta voz.', 'err');
+  }
+}
+
+function bindAiDialog() {
+  $('#eleven-model').innerHTML = ELEVEN_MODELS.map(m => `<option value="${m.id}">${esc(m.label)}</option>`).join('');
+  $('#tts-ai').addEventListener('click', () => openAiDialog());
+  $('#eleven-model').addEventListener('change', e => {
+    cloud.eleven.model = e.target.value;
+    saveCloud();
+    if (engineId === 'eleven' && narrator.playing) narrator.play(narrator.pos.page, narrator.pos.idx);
+  });
+  $$('[data-test]').forEach(btn => btn.addEventListener('click', async () => {
+    const id = btn.dataset.test;
+    const audio = unlockedAudio(); // dentro do toque (iPhone)
+    const key = $(`#${id}-key`).value.trim();
+    cloud[id].key = key;
+    saveCloud();
+    engines[id].resetVoices();
+    if (!key) {
+      setAiStatus(id, 'Chave removida.');
+      if (engineId === id) useEngine('device');
+      return;
+    }
+    setAiStatus(id, 'Testando a chave…');
+    btn.disabled = true;
+    try {
+      const voices = await engines[id].voices();
+      if (!voices.length) throw new Error('A chave funciona, mas nenhuma voz foi encontrada.');
+      if (!voices.some(v => v.id === cloud[id].voice)) { cloud[id].voice = voices[0].id; saveCloud(); }
+      setAiStatus(id, `✓ Funcionando! ${voices.length} vozes disponíveis. Tocando uma amostra…`, 'ok');
+      await playSample(id, audio);
+      $('#ai-usage').textContent = aiUsageText();
+      await useEngine(id);
+    } catch (err) {
+      setAiStatus(id, err.message || String(err), 'err');
+    } finally {
+      btn.disabled = false;
+    }
+  }));
+  $('#ai-clear-cache').addEventListener('click', async () => {
+    await db.clearAudio().catch(() => {});
+    toast('Áudios guardados apagados');
+  });
 }
 
 let sleepTimer = null, sleepStep = 0;
@@ -719,7 +822,12 @@ function bindPlayer() {
   $('#tts-back').addEventListener('click', () => narrator.skip(-1));
   $('#tts-fwd').addEventListener('click', () => narrator.skip(1));
   $('#tts-timer').addEventListener('click', cycleSleepTimer);
-  $('#tts-voice').addEventListener('change', e => { settings.voice = e.target.value; saveSettings(); narrator.setVoice(settings.voice); });
+  $('#tts-voice').addEventListener('change', e => {
+    engines[engineId].unlock?.();
+    setVoiceOf(engineId, e.target.value);
+    narrator.setVoice(e.target.value);
+  });
+  $('#tts-engine').addEventListener('change', e => useEngine(e.target.value));
   const rate = $('#tts-rate');
   rate.value = settings.rate;
   rate.addEventListener('change', () => { settings.rate = rate.value; saveSettings(); narrator.setRate(+rate.value); });
@@ -917,6 +1025,7 @@ function bindReader() {
 
   document.addEventListener('keydown', e => {
     if (!state.book || e.target.closest('input, select, textarea') || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (document.querySelector('dialog[open]')) return; // o diálogo cuida do próprio Esc
     const overlay = !$('#panel').hidden || !$('#settings').hidden;
     switch (e.key) {
       case 'ArrowRight': case 'PageDown': case ' ':
@@ -969,6 +1078,7 @@ async function init() {
   bindReader();
   bindPlayer();
   bindHabitDialog();
+  bindAiDialog();
   await renderLibrary();
 
   setInterval(tickReading, 10000);
@@ -991,8 +1101,8 @@ function bindNativeApp() {
 
   // botão "voltar" do Android: fecha o que estiver aberto, um passo de cada vez
   onBackButton(() => {
-    const dlg = $('#habit-dialog');
-    if (dlg.open) { dlg.close(); return; }
+    const dlg = document.querySelector('dialog[open]');
+    if (dlg) { dlg.close(); return; }
     if (!$('#panel').hidden || !$('#settings').hidden) { closeOverlays(); return; }
     if ($('#reader').classList.contains('chrome-on')) { setChrome(false); return; }
     if (state.book) { closeBook(); return; }

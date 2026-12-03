@@ -142,6 +142,11 @@
         <div class="player-controls">
           <button id="tts-back" class="icon-btn small" title="Frase anterior"><svg viewBox="0 0 24 24"><path d="M11 18l-6-6 6-6M19 18l-6-6 6-6"/></svg></button>
           <button id="tts-fwd" class="icon-btn small" title="Próxima frase"><svg viewBox="0 0 24 24"><path d="M13 18l6-6-6-6M5 18l6-6-6-6"/></svg></button>
+          <select id="tts-engine" aria-label="Tipo de voz">
+            <option value="device">Voz do aparelho</option>
+            <option value="google">IA · Google</option>
+            <option value="eleven">IA · ElevenLabs</option>
+          </select>
           <select id="tts-voice" aria-label="Voz"></select>
           <select id="tts-rate" aria-label="Velocidade">
             <option value="0.75">0,75×</option><option value="0.9">0,9×</option><option value="1">1×</option>
@@ -149,6 +154,7 @@
             <option value="1.75">1,75×</option><option value="2">2×</option>
           </select>
           <button id="tts-timer" class="chip" title="Timer para parar de ler">⏱ Timer</button>
+          <button id="tts-ai" class="chip" title="Configurar vozes de IA">✨ Vozes de IA</button>
         </div>
       </div>
       <button id="tts-close" class="icon-btn small" title="Fechar leitura em voz alta">
@@ -247,6 +253,60 @@
     </div>
 
     <div id="scrim" class="scrim" hidden></div>
+
+    <!-- Vozes de IA -->
+    <dialog id="ai-dialog" class="dialog">
+      <form method="dialog">
+        <h2>Vozes de IA</h2>
+        <p class="muted small">Vozes geradas por inteligência artificial, muito mais humanas que a voz do aparelho.
+          Cada serviço precisa de uma <strong>chave de API</strong> da sua conta. Ela fica salva <strong>só neste aparelho</strong>.
+          Trechos já ouvidos ficam guardados e não são cobrados de novo.</p>
+
+        <section class="ai-provider">
+          <h3>Google · Chirp 3 HD <span class="badge">1 milhão de caracteres grátis/mês</span></h3>
+          <details class="howto"><summary>Como conseguir a chave</summary>
+            <ol>
+              <li>Entre em <a href="https://console.cloud.google.com/" target="_blank" rel="noopener">console.cloud.google.com</a>, crie um projeto e ative o <strong>faturamento</strong> (pede cartão, mesmo para usar o grátis).</li>
+              <li>Ative a API <a href="https://console.cloud.google.com/apis/library/texttospeech.googleapis.com" target="_blank" rel="noopener">Cloud Text-to-Speech</a>.</li>
+              <li>Vá em <strong>APIs e serviços → Credenciais → Criar credenciais → Chave de API</strong>.</li>
+              <li>Em <strong>Restrições de API</strong>, escolha só “Cloud Text-to-Speech API”. Cole a chave abaixo.</li>
+              <li>Dica: crie um <strong>alerta de orçamento</strong> em Faturamento para não ter surpresa.</li>
+            </ol>
+          </details>
+          <div class="key-row">
+            <input id="google-key" type="password" placeholder="Cole aqui a chave do Google (AIza…)" autocomplete="off" spellcheck="false">
+            <button type="button" class="btn" data-test="google">Salvar e testar</button>
+          </div>
+          <p class="ai-status small" id="google-status"></p>
+        </section>
+
+        <section class="ai-provider">
+          <h3>ElevenLabs <span class="badge">a voz mais humana</span></h3>
+          <details class="howto"><summary>Como conseguir a chave</summary>
+            <ol>
+              <li>Crie sua conta em <a href="https://elevenlabs.io/" target="_blank" rel="noopener">elevenlabs.io</a> (o grátis dá ≈ 10 min/mês; o plano Starter, ≈ 1h15).</li>
+              <li>Abra <a href="https://elevenlabs.io/app/settings/api-keys" target="_blank" rel="noopener">Configurações → API Keys</a> → <strong>Create API key</strong>.</li>
+              <li>Permissões: <strong>Text to Speech</strong> (acesso) e <strong>Voices</strong> (leitura). Se quiser, defina um limite de créditos para a chave.</li>
+              <li>Para vozes com sotaque brasileiro, abra a <a href="https://elevenlabs.io/app/voice-library" target="_blank" rel="noopener">Voice Library</a>, filtre por “Portuguese” e adicione as que gostar. Elas aparecem aqui.</li>
+            </ol>
+          </details>
+          <div class="key-row">
+            <input id="eleven-key" type="password" placeholder="Cole aqui a chave da ElevenLabs (sk_…)" autocomplete="off" spellcheck="false">
+            <button type="button" class="btn" data-test="eleven">Salvar e testar</button>
+          </div>
+          <label class="field small">Modelo
+            <select id="eleven-model"></select>
+          </label>
+          <p class="ai-status small" id="eleven-status"></p>
+        </section>
+
+        <p class="muted small" id="ai-usage"></p>
+        <div class="dialog-actions spread">
+          <button type="button" class="btn" id="ai-clear-cache">Apagar áudios guardados</button>
+          <button class="btn primary" value="ok">Pronto</button>
+        </div>
+      </form>
+    </dialog>
   </section>
 
   <div id="toast" class="toast" hidden></div>

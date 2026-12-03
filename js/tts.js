@@ -41,8 +41,8 @@ export function voiceScore({ name = '', lang = '', id = '' }) {
 }
 
 // ---------------------------------------------------------------- motor do navegador
-function silentWavUrl(seconds = 10, rate = 8000) {
-  const n = seconds * rate;
+export function silentWavUrl(seconds = 10, rate = 8000) {
+  const n = Math.round(seconds * rate);
   const buf = new ArrayBuffer(44 + n * 2);
   const v = new DataView(buf);
   const str = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
@@ -58,7 +58,7 @@ function silentWavUrl(seconds = 10, rate = 8000) {
  * (faz o sistema tratar a página como "tocando mídia").
  */
 export class WebMediaControls {
-  constructor() { this.audio = null; this.onAction = () => {}; this._setup(); }
+  constructor() { this.audio = null; this.useSilentAudio = true; this.onAction = () => {}; this._setup(); }
   _setup() {
     if (!('mediaSession' in navigator)) return;
     const set = (action, fn) => { try { navigator.mediaSession.setActionHandler(action, fn); } catch { /* sem suporte */ } };
@@ -78,7 +78,8 @@ export class WebMediaControls {
     } catch { /* sem suporte */ }
   }
   setActive(on) {
-    if (on) {
+    if (on && !this.useSilentAudio) this.audio?.pause();
+    else if (on) {
       if (!this.audio) {
         this.audio = new Audio(silentWavUrl());
         this.audio.loop = true;
@@ -219,7 +220,11 @@ export class Narrator {
   setEngine(engine, controls) {
     this.engine = engine;
     this.controls = controls;
-    if (controls) controls.onAction = a => this.handleAction(a);
+    if (controls) {
+      controls.onAction = a => this.handleAction(a);
+      // vozes de IA tocam áudio de verdade: o áudio silencioso não é necessário
+      controls.useSilentAudio = !engine.playsAudio;
+    }
   }
 
   get supported() { return !!this.engine?.supported; }
@@ -336,10 +341,15 @@ export class Narrator {
     if (gen !== this.gen) return;
     const i = this.queue.indexOf(part);
     if (i >= 0) this.queue.splice(0, i + 1);
+    if (err && err.startsWith('fatal:')) {
+      this.pause();
+      this.h.onError?.(err.slice(6));
+      return;
+    }
     if (err && !/interrupted|cancel/i.test(err)) {
       if (++this.errors >= 3) {
         this.pause();
-        this.h.onError?.(`Não foi possível usar a voz do aparelho (${err}).`);
+        this.h.onError?.(/^[A-Z]/.test(err) ? err : `Não foi possível usar a voz (${err}).`);
         return;
       }
     } else this.errors = 0;
