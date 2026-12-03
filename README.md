@@ -2,6 +2,9 @@
 
 Um leitor de livros em PDF com cara de **Kindle**. Funciona como **app de celular** (Android e iPhone) e também no navegador. Ele ajuda a criar o **hábito de ler todos os dias** e pode **ler o livro em voz alta** para você, inclusive com o celular bloqueado.
 
+**👉 Usar agora no navegador: https://marcos-sena79.github.io/Leitor-de-pdf/**
+No iPhone, abra no Safari e toque em Compartilhar → **Adicionar à Tela de Início**.
+
 ## 📱 Instalar no celular (Android)
 
 1. Baixe o arquivo **`leitor-de-pdf.apk`**: na aba **Actions** do GitHub → *App Android (APK)* → última execução → *Artifacts*.
