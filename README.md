@@ -1,6 +1,14 @@
 # 📖 Leitor de PDF
 
-Um leitor de livros em PDF com cara de **Kindle**, que roda no navegador do celular ou do computador. Ele também ajuda a criar o **hábito de ler todos os dias** e pode **ler o livro em voz alta** para você.
+Um leitor de livros em PDF com cara de **Kindle**. Funciona como **app de celular** (Android e iPhone) e também no navegador. Ele ajuda a criar o **hábito de ler todos os dias** e pode **ler o livro em voz alta** para você, inclusive com o celular bloqueado.
+
+## 📱 Instalar no celular (Android)
+
+1. Baixe o arquivo **`leitor-de-pdf.apk`**: na aba **Actions** do GitHub → *App Android (APK)* → última execução → *Artifacts*.
+2. Abra o arquivo no celular. Se aparecer um aviso, permita **"Instalar apps desconhecidos"** para o navegador ou o gerenciador de arquivos.
+3. Abra o app, toque em **Adicionar PDF** e escolha seus livros.
+
+> O APK é gerado automaticamente pelo GitHub Actions a cada envio de código (`.github/workflows/android-apk.yml`).
 
 ## O que ele faz
 
@@ -22,7 +30,9 @@ Um leitor de livros em PDF com cara de **Kindle**, que roda no navegador do celu
   Se a meta ainda não tiver sido batida, há um segundo aviso às 23h.
 - Botões para criar um **lembrete diário na agenda** (Google Agenda ou arquivo `.ics` para iPhone/Outlook). Esse lembrete avisa mesmo com o app fechado.
 
-> ⚠️ **Limitação dos navegadores:** um site só consegue mostrar notificações enquanto está aberto, mesmo que em segundo plano. Para o aviso chegar **com o app totalmente fechado**, use o lembrete na agenda. A alternativa seria transformar o projeto num app nativo, conforme descrito em "Próximos passos".
+> **No app de celular**, os lembretes ficam agendados no sistema e **chegam mesmo com o app fechado**. Se você bater a meta antes, o aviso do dia é cancelado. No Android 12+, permita "Alarmes e lembretes" (o app mostra o botão) para o aviso chegar no minuto exato.
+>
+> **No navegador**, os avisos só aparecem com o leitor aberto. Por isso existem os botões de lembrete na agenda.
 
 ### 🎧 Leitura em voz alta
 - Toque no ícone de **fone de ouvido**: o app lê o livro frase por frase, **destaca a frase sendo lida** (no modo texto) e passa as páginas sozinho.
@@ -37,9 +47,11 @@ Um leitor de livros em PDF com cara de **Kindle**, que roda no navegador do celu
 | **iPhone** | Ajustes → Acessibilidade → Conteúdo Falado → Vozes → Português (Brasil) → baixe a voz **"Luciana (Aprimorada/Premium)"**. |
 | **Android** | Configurações → Acessibilidade → Saída de conversão de texto em voz → use o **Mecanismo de fala do Google** e baixe a voz em português de alta qualidade. |
 
-> ⚠️ **Tela bloqueada:** no Android com Chrome a leitura costuma continuar com a tela apagada, mas isso depende do aparelho. **No iPhone, o Safari pausa a voz ao bloquear a tela.** Para garantir a leitura com o celular bloqueado e com voz ainda mais humana, veja "Próximos passos".
+> **Tela bloqueada:** no **app**, a leitura continua com o celular bloqueado. No Android aparece a notificação "Lendo agora" com os botões ⏮ ⏯ ⏭ ✕, que também funcionam na tela de bloqueio e no fone. O app entrega várias frases e páginas adiantadas ao motor de voz do celular, para não parar quando o sistema "adormece" o app.
+>
+> No **navegador**, o Android costuma continuar lendo com a tela apagada (depende do aparelho), mas o Safari do iPhone pausa a voz.
 
-## Como usar
+## Usar no navegador
 
 O leitor precisa ser aberto por um endereço `http://` ou `https://`; abrir o `index.html` direto com dois cliques não funciona.
 
@@ -64,6 +76,21 @@ Os livros ficam salvos **só no seu aparelho**, no armazenamento do navegador. N
 | L | Ouvir (voz alta) |
 | Esc | Fechar menus / voltar à biblioteca |
 
+## Compilar o app
+
+Requisitos: Node.js 22+. Para Android: JDK 21 e Android SDK, ou o Android Studio. Para iPhone: um Mac com Xcode.
+
+```bash
+npm install
+npm run apk        # gera android/app/build/outputs/apk/debug/app-debug.apk
+npm run android    # abre o projeto no Android Studio
+npm run ios        # abre o projeto no Xcode (Mac)
+```
+
+`npm run build` copia o app web para `www/`, que é a pasta empacotada no app. `npx cap sync` atualiza os projetos nativos.
+
+**iPhone:** no Xcode, selecione seu iPhone, vá em *Signing & Capabilities* e escolha seu Apple ID (*Team*). Depois clique em ▶. Com um Apple ID gratuito o app funciona por 7 dias e precisa ser reinstalado. Com a conta de desenvolvedor Apple (US$ 99/ano) ele dura 1 ano e pode ir para a App Store/TestFlight.
+
 ## Estrutura
 
 ```
@@ -74,11 +101,19 @@ js/text.js            Extrai parágrafos do PDF (modo texto e voz)
 js/tts.js             Leitura em voz alta
 js/habit.js           Meta diária, sequência e lembretes
 js/db.js              Armazenamento local dos livros (IndexedDB)
+js/native.js          Recursos do app: lembretes agendados, voz nativa, botão voltar
 sw.js                 Funcionamento offline e clique na notificação
 vendor/pdfjs/         PDF.js 4.10 (Mozilla, licença Apache 2.0)
+scripts/build-web.mjs Copia o app web para www/ (pasta do app)
+capacitor.config.json Configuração do app (Capacitor 8)
+android/              Projeto Android
+  .../ReaderPlaybackService.java  Leitura em voz alta com a tela bloqueada
+  .../ReaderServicePlugin.java    Ponte entre esse serviço e o JavaScript
+ios/                  Projeto iOS (Xcode)
 ```
 
 ## Próximos passos possíveis
 - **Voz de IA ultra-realista** (ex.: ElevenLabs, OpenAI, Azure Neural): soa como uma pessoa de verdade e toca como áudio normal, ou seja, **continua com a tela bloqueada também no iPhone**. Exige uma chave de API e tem custo por uso.
-- **App nativo (Android/iOS) com Capacitor**: o mesmo código vira um app de loja, com **notificações agendadas que chegam com o app fechado** e áudio em segundo plano garantido.
+- **Publicar na Play Store / App Store**: exige gerar uma versão assinada (release) e ter uma conta de desenvolvedor.
+- **"Abrir com" Leitor de PDF**: abrir PDFs direto do gerenciador de arquivos ou do WhatsApp.
 - Destaques e anotações no texto, dicionário e estatísticas de leitura.
